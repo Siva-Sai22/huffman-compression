@@ -6,9 +6,17 @@
 
 static state_t state;
 
-void setUp(void) { state_t state; }
+void setUp(void) {
+	state_t state;
+	state_init(&state);
+}
 
-void tearDown(void) {}
+void tearDown(void) {
+	free_node(state.root);
+	state.root = NULL;
+
+	state_init(&state);
+}
 
 void test_frequencies_after_reading_file(void) {
 	huffman_build_frequencies(
@@ -18,8 +26,23 @@ void test_frequencies_after_reading_file(void) {
 	TEST_ASSERT_EQUAL_INT(223000, state.freq['t']);
 }
 
+void test_tree_building(void) {
+	state.freq['a'] = 33;
+	state.freq['b'] = 22;
+	state.freq['c'] = 11;
+
+	huffman_build_tree(&state);
+
+	TEST_ASSERT_NOT_NULL(state.root);
+	TEST_ASSERT_EQUAL_INT(66, state.root->val.freq);
+	TEST_ASSERT_EQUAL_INT(33, state.root->left->val.freq);
+	TEST_ASSERT_EQUAL_CHAR('a', state.root->left->val.ch);
+	TEST_ASSERT_EQUAL_INT(33, state.root->right->val.freq);
+}
+
 int main(void) {
 	UNITY_BEGIN();
 	RUN_TEST(test_frequencies_after_reading_file);
+	RUN_TEST(test_tree_building);
 	return UNITY_END();
 }

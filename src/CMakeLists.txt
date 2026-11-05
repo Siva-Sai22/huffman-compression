@@ -5,6 +5,8 @@ add_library(huffman_core)
 target_sources(huffman_core
     PRIVATE
         huffman.c
+        binary_tree.c
+        heap.c
 )
 
 target_include_directories(huffman_core
