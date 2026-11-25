@@ -102,6 +102,12 @@ static void write_int(bit_writer *writer, uint32_t value) {
 	}
 }
 
+static void write_byte(bit_writer *writer, uint8_t value) {
+	for (int i = 7; i >= 0; i--) {
+		write_bit(writer, (value >> i) & 1);
+	}
+}
+
 // HEADER_LEN CHAR_CODE_LEN CHAR_CODE ...
 void write_header(bit_writer *writer, state_t *state) {
 	uint32_t length =
@@ -113,12 +119,13 @@ void write_header(bit_writer *writer, state_t *state) {
 	write_int(writer, length);
 
 	for (int i = 0; i < HUFFMAN_SYMBOL_COUNT; i++) {
-		write_int(writer, 32 - __builtin_clz(state->prefix_code_table[i]));
+		write_byte(writer, 32 - __builtin_clz(state->prefix_code_table[i]));
 		write_int(writer, state->prefix_code_table[i]);
 	}
 }
 
-// TODO: Should include the length of content first as padding might be needed at the end of the file.
+// TODO: Should include the length of content first as padding might be needed
+// at the end of the file.
 static void write_content(bit_writer *writer, char *filepath, state_t *state) {
 	FILE *fptr = fopen(filepath, "rb");
 	if (!fptr) {
