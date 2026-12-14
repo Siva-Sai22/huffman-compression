@@ -108,24 +108,36 @@ static void write_byte(bit_writer *writer, uint8_t value) {
 	}
 }
 
-// HEADER_LEN CHAR_CODE_LEN CHAR_CODE ...
-void write_header(bit_writer *writer, state_t *state) {
-	uint32_t length =
-		8 * 128; // 128 symbols, withe 8 bits each for their code lengths
-	for (int i = 0; i < HUFFMAN_SYMBOL_COUNT; i++) {
-		length += 32 - __builtin_clz(state->prefix_code_table[i]);
+static void write_tree(bit_writer *writer, tree_node_t *node) {
+	if (node->left == NULL && node->left == NULL) {
+		write_bit(writer, 1);
+		write_byte(writer, node->val.ch);
+		return;
 	}
 
-	write_int(writer, length);
+	write_bit(writer, 0);
+	write_tree(writer, node->left);
+	write_tree(writer, node->right);
+}
 
-	for (int i = 0; i < HUFFMAN_SYMBOL_COUNT; i++) {
-		write_byte(writer, 32 - __builtin_clz(state->prefix_code_table[i]));
-		write_int(writer, state->prefix_code_table[i]);
+static void write_uint64(bit_writer *writer, uint64_t value) {
+	for (int i = 63; i >= 0; i--) {
+		write_bit(writer, (value >> i) & 1);
 	}
 }
 
-// TODO: Should include the length of content first as padding might be needed
-// at the end of the file.
+// HEADER_LEN TREE
+// 0 for non-leaf node, 1 for leaf node
+// 8 bit code for each char
+// Total = 8*256 + 256 + 255 (N-1 internal nodes) = 2559 = 12 bits
+void write_header(bit_writer *writer, state_t *state) {
+	uint32_t length = 2559;
+	write_int(writer, length);
+	write_tree(writer, state->root);
+}
+
+// End can contain padding
+// 64 bits of length
 static void write_content(bit_writer *writer, char *filepath, state_t *state) {
 	FILE *fptr = fopen(filepath, "rb");
 	if (!fptr) {
@@ -133,7 +145,14 @@ static void write_content(bit_writer *writer, char *filepath, state_t *state) {
 		return;
 	}
 
+	uint64_t length = 0;
 	int ch;
+	while ((ch = fgetc(fptr)) != EOF) {
+		length += 32 - __builtin_clz(state->prefix_code_table[ch]);
+	}
+	write_uint64(writer, length);
+
+	fseek(fptr, 0, SEEK_SET);
 	while ((ch = fgetc(fptr)) != EOF) {
 		write_int(writer, state->prefix_code_table[ch]);
 	}

@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#define HUFFMAN_SYMBOL_COUNT 128
+#define HUFFMAN_SYMBOL_COUNT 256
 
 typedef struct {
 	size_t freq[HUFFMAN_SYMBOL_COUNT];
